@@ -1,5 +1,5 @@
-﻿import os, tempfile
-from ps2_presence import parse_title, serial_by_name, clock_offset
+import os, tempfile
+from ps2_presence import parse_title, serial_by_name, clock_offset, is_newer
 
 
 def test_parse_title():
@@ -19,3 +19,8 @@ def test_serial_prefers_us():
 
 def test_clock_offset():
     assert abs(clock_offset()) < 300
+
+
+def test_is_newer():
+    assert is_newer('v1.2.0', '1.1.0') and is_newer('1.10.0', '1.9.0')
+    assert not is_newer('v1.1.0', '1.1.0') and not is_newer('1.0.9', '1.1.0')

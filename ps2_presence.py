@@ -1,10 +1,13 @@
-import ctypes, ctypes.wintypes as w, email.utils, os, re, sys, threading, time, urllib.error, urllib.request, winreg
+import ctypes, ctypes.wintypes as w, email.utils, json, os, re, sys, threading, time, urllib.error, urllib.request, winreg
 from pypresence import Presence
 import pystray
 from PIL import Image
 
+APP_VERSION = "1.1.0"
+LATEST = "https://api.github.com/repos/m2h22/ps2-rpc-discord/releases/latest"
 APP_ID = "1583823719829209131"
 SITE = "https://pcsx2.net"
+PS2_LOGO = "https://raw.githubusercontent.com/m2h22/ps2-rpc-discord/main/docs/ps2-logo.png"
 LOGO = "https://raw.githubusercontent.com/PCSX2/pcsx2/master/bin/resources/icons/AppIconLarge.png"
 COVER = ("https://wsrv.nl/?url=raw.githubusercontent.com/xlenore/ps2-covers/main/covers/default/{}.jpg"
          "&cx=0&cy=82&cw=512&ch=512&output=jpg")
@@ -116,6 +119,21 @@ def clock_offset():
         return 0
 
 
+def is_newer(tag, current=APP_VERSION):
+    return tuple(map(int, tag.lstrip("v").split("."))) > tuple(map(int, current.split(".")))
+
+
+def check_update():
+    try:
+        req = urllib.request.Request(LATEST, headers={"User-Agent": "ps2-rpc-discord"})
+        release = json.load(urllib.request.urlopen(req, timeout=5))
+        if is_newer(release["tag_name"]) and u32.MessageBoxW(
+                0, "Há uma nova versão do PS2 RPC Discord.\n\nAbrir a página para baixar?", "PS2 RPC Discord", 0x24) == 6:
+            os.startfile(release["html_url"])
+    except Exception:
+        pass
+
+
 def set_autostart(on):
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
         if on:
@@ -157,10 +175,11 @@ def loop(stop):
                     started = int(time.time() + offset)
                 name, serial, ver = game
                 rpc.update(
-                    name=name,
-                    details=f"PCSX2 {ver}".strip(),
+                    name="PlayStation 2",
+                    details=name,
+                    state=" · ".join(x for x in (f"PCSX2 {ver}".strip(), serial) if x),
                     large_image=COVER.format(serial) if serial else LOGO, large_text=name,
-                    small_image=LOGO, small_text="PCSX2",
+                    small_image=PS2_LOGO, small_text="PlayStation 2",
                     start=started, buttons=[{"label": "PCSX2 Site", "url": SITE}])
                 current = game
             elif not game and rpc:
@@ -183,6 +202,7 @@ def main():
         set_autostart(u32.MessageBoxW(0, "Iniciar o PS2 RPC Discord junto com o Windows?\n\n"
                                       "Você pode mudar isso depois no ícone da bandeja.", "PS2 RPC Discord", 0x24) == 6)
         open(first_run, "w").close()
+    threading.Thread(target=check_update, daemon=True).start()
     stop = threading.Event()
     threading.Thread(target=loop, args=(stop,), daemon=True).start()
     icon = pystray.Icon("ps2presence", Image.new("RGB", (64, 64), "#5865F2"), "PS2 RPC Discord", pystray.Menu(
