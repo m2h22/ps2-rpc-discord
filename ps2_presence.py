@@ -1,9 +1,9 @@
-import ctypes, ctypes.wintypes as w, email.utils, json, os, re, sys, threading, time, urllib.error, urllib.request, winreg
+import ctypes, ctypes.wintypes as w, email.utils, hashlib, json, os, re, subprocess, sys, threading, time, urllib.error, urllib.request, winreg
 from pypresence import Presence
 import pystray
 from PIL import Image
 
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.2.0"
 LATEST = "https://api.github.com/repos/m2h22/ps2-rpc-discord/releases/latest"
 APP_ID = "1583823719829209131"
 SITE = "https://pcsx2.net"
@@ -72,7 +72,7 @@ def parse_title(title):
     m = SERIAL.search(title)
     serial = f"{m.group(1)}-{m.group(2)}" if m else ""
     ver = (VERSION.search(title) or [None, ""])[1]
-    parts = [re.sub(r"\s+[-–—]\s+PCSX2.*$", "", p, flags=re.I).strip()
+    parts = [re.sub(r"\s+[-â€“â€”]\s+PCSX2.*$", "", p, flags=re.I).strip()
              for p in re.split(r"\s+\|\s+|[\[\]]", title)]
     keep = [p for p in parts if p and not SERIAL.search(p) and not VERSION.search(p)
             and "pcsx2" not in p.lower() and not re.fullmatch(r"[\d.\s/%FPSfps]+", p)]
@@ -123,16 +123,43 @@ def is_newer(tag, current=APP_VERSION):
     return tuple(map(int, tag.lstrip("v").split("."))) > tuple(map(int, current.split(".")))
 
 
-def check_update():
+def update(icon, release):
+    asset = next((a for a in release["assets"] if a["name"] == "PS2Presence.exe"), None)
+    if not (asset and getattr(sys, "frozen", False)):
+        os.startfile(release["html_url"])
+        return False
+    exe = sys.executable
+    try:
+        icon.notify(f"Baixando a versÃ£o {release['tag_name']}...", "PS2 RPC Discord")
+        data = urllib.request.urlopen(asset["browser_download_url"], timeout=60).read()
+        digest = asset.get("digest") or ""
+        if data[:2] != b"MZ" or (digest.startswith("sha256:") and hashlib.sha256(data).hexdigest() != digest[7:]):
+            raise ValueError("download invÃ¡lido")
+        with open(exe + ".new", "wb") as f:
+            f.write(data)
+        os.replace(exe, exe + ".old")
+        os.replace(exe + ".new", exe)
+    except Exception:
+        os.startfile(release["html_url"])
+        return False
+    icon.notify("Atualizado. Reiniciando...", "PS2 RPC Discord")
+    subprocess.Popen(f'cmd /c ping -n 4 127.0.0.1 >nul & start "" "{exe}"', creationflags=0x08000208,
+                     env={**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"}, close_fds=True)
+    return True
+
+
+def check_update(icon, stop):
     try:
         req = urllib.request.Request(LATEST, headers={"User-Agent": "ps2-rpc-discord"})
         release = json.load(urllib.request.urlopen(req, timeout=5))
         if is_newer(release["tag_name"]) and u32.MessageBoxW(
-                0, "Há uma nova versão do PS2 RPC Discord.\n\nAbrir a página para baixar?", "PS2 RPC Discord", 0x24) == 6:
-            os.startfile(release["html_url"])
+                0, f"HÃ¡ uma nova versÃ£o do PS2 RPC Discord ({release['tag_name']}).\n\nAtualizar agora?",
+                "PS2 RPC Discord", 0x24) == 6 and update(icon, release):
+            time.sleep(2)
+            stop.set()
+            icon.stop()
     except Exception:
         pass
-
 
 def set_autostart(on):
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
@@ -177,7 +204,7 @@ def loop(stop):
                 rpc.update(
                     name="PlayStation 2",
                     details=name,
-                    state=" · ".join(x for x in (f"PCSX2 {ver}".strip(), serial) if x),
+                    state=" Â· ".join(x for x in (f"PCSX2 {ver}".strip(), serial) if x),
                     large_image=COVER.format(serial) if serial else LOGO, large_text=name,
                     small_image=PS2_LOGO, small_text="PlayStation 2",
                     start=started, buttons=[{"label": "PCSX2 Site", "url": SITE}])
@@ -196,20 +223,24 @@ def main():
     mutex = k32.CreateMutexW(None, False, "PS2PresenceSingleInstance")
     if k32.GetLastError() == 183:
         return
+    if getattr(sys, "frozen", False) and os.path.exists(sys.executable + ".old"):
+        try:
+            os.remove(sys.executable + ".old")
+        except OSError:
+            pass
     first_run = os.path.join(DATA_DIR, "primeira-execucao")
     if not os.path.exists(first_run):
         os.makedirs(DATA_DIR, exist_ok=True)
         set_autostart(u32.MessageBoxW(0, "Iniciar o PS2 RPC Discord junto com o Windows?\n\n"
-                                      "Você pode mudar isso depois no ícone da bandeja.", "PS2 RPC Discord", 0x24) == 6)
+                                      "VocÃª pode mudar isso depois no Ã­cone da bandeja.", "PS2 RPC Discord", 0x24) == 6)
         open(first_run, "w").close()
-    threading.Thread(target=check_update, daemon=True).start()
     stop = threading.Event()
     threading.Thread(target=loop, args=(stop,), daemon=True).start()
     icon = pystray.Icon("ps2presence", Image.new("RGB", (64, 64), "#5865F2"), "PS2 RPC Discord", pystray.Menu(
         pystray.MenuItem("Iniciar com o Windows", lambda i, it: set_autostart(not autostart_on()),
                          checked=lambda it: autostart_on()),
         pystray.MenuItem("Sair", lambda i, it: (stop.set(), i.stop()))))
-    icon.run()
+    icon.run(setup=lambda i: (setattr(i, "visible", True), check_update(i, stop)))
 
 
 if __name__ == "__main__":
