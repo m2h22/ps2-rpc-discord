@@ -7,7 +7,7 @@ APP_VERSION = "1.2.0"
 LATEST = "https://api.github.com/repos/m2h22/ps2-rpc-discord/releases/latest"
 APP_ID = "1583823719829209131"
 SITE = "https://pcsx2.net"
-PS2_LOGO = "https://raw.githubusercontent.com/m2h22/ps2-rpc-discord/main/docs/ps2-logo-white.png"
+PS2_LOGO = "https://raw.githubusercontent.com/m2h22/ps2-rpc-discord/main/docs/ps-logo-white.png"
 LOGO = "https://raw.githubusercontent.com/PCSX2/pcsx2/master/bin/resources/icons/AppIconLarge.png"
 COVER = ("https://wsrv.nl/?url=raw.githubusercontent.com/xlenore/ps2-covers/main/covers/default/{}.jpg"
          "&cx=0&cy=82&cw=512&ch=512&output=jpg")
