@@ -72,7 +72,7 @@ def parse_title(title):
     m = SERIAL.search(title)
     serial = f"{m.group(1)}-{m.group(2)}" if m else ""
     ver = (VERSION.search(title) or [None, ""])[1]
-    parts = [re.sub(r"\s+[-â€“â€”]\s+PCSX2.*$", "", p, flags=re.I).strip()
+    parts = [re.sub(r"\s+[-–—]\s+PCSX2.*$", "", p, flags=re.I).strip()
              for p in re.split(r"\s+\|\s+|[\[\]]", title)]
     keep = [p for p in parts if p and not SERIAL.search(p) and not VERSION.search(p)
             and "pcsx2" not in p.lower() and not re.fullmatch(r"[\d.\s/%FPSfps]+", p)]
@@ -130,11 +130,11 @@ def update(icon, release):
         return False
     exe = sys.executable
     try:
-        icon.notify(f"Baixando a versÃ£o {release['tag_name']}...", "PS2 RPC Discord")
+        icon.notify(f"Baixando a versão {release['tag_name']}...", "PS2 RPC Discord")
         data = urllib.request.urlopen(asset["browser_download_url"], timeout=60).read()
         digest = asset.get("digest") or ""
         if data[:2] != b"MZ" or (digest.startswith("sha256:") and hashlib.sha256(data).hexdigest() != digest[7:]):
-            raise ValueError("download invÃ¡lido")
+            raise ValueError("download inválido")
         with open(exe + ".new", "wb") as f:
             f.write(data)
         os.replace(exe, exe + ".old")
@@ -153,7 +153,7 @@ def check_update(icon, stop):
         req = urllib.request.Request(LATEST, headers={"User-Agent": "ps2-rpc-discord"})
         release = json.load(urllib.request.urlopen(req, timeout=5))
         if is_newer(release["tag_name"]) and u32.MessageBoxW(
-                0, f"HÃ¡ uma nova versÃ£o do PS2 RPC Discord ({release['tag_name']}).\n\nAtualizar agora?",
+                0, f"Há uma nova versão do PS2 RPC Discord ({release['tag_name']}).\n\nAtualizar agora?",
                 "PS2 RPC Discord", 0x24) == 6 and update(icon, release):
             time.sleep(2)
             stop.set()
@@ -202,9 +202,9 @@ def loop(stop):
                     started = int(time.time() + offset)
                 name, serial, ver = game
                 rpc.update(
-                    name="PlayStation 2",
-                    details=name,
-                    state=" Â· ".join(x for x in (f"PCSX2 {ver}".strip(), serial) if x),
+                    name=name,
+                    details=f"PCSX2 {ver}".strip(),
+                    state=serial or None,
                     large_image=COVER.format(serial) if serial else LOGO, large_text=name,
                     small_image=PS2_LOGO, small_text="PlayStation 2",
                     start=started, buttons=[{"label": "PCSX2 Site", "url": SITE}])
@@ -232,7 +232,7 @@ def main():
     if not os.path.exists(first_run):
         os.makedirs(DATA_DIR, exist_ok=True)
         set_autostart(u32.MessageBoxW(0, "Iniciar o PS2 RPC Discord junto com o Windows?\n\n"
-                                      "VocÃª pode mudar isso depois no Ã­cone da bandeja.", "PS2 RPC Discord", 0x24) == 6)
+                                      "Você pode mudar isso depois no ícone da bandeja.", "PS2 RPC Discord", 0x24) == 6)
         open(first_run, "w").close()
     stop = threading.Event()
     threading.Thread(target=loop, args=(stop,), daemon=True).start()
