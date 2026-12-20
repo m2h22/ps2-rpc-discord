@@ -7,7 +7,7 @@ APP_VERSION = "1.2.0"
 LATEST = "https://api.github.com/repos/m2h22/ps2-rpc-discord/releases/latest"
 APP_ID = "1583823719829209131"
 SITE = "https://pcsx2.net"
-PS2_LOGO = "https://raw.githubusercontent.com/m2h22/ps2-rpc-discord/main/docs/ps2-logo.png"
+PS2_LOGO = "https://raw.githubusercontent.com/m2h22/ps2-rpc-discord/main/docs/ps2-logo-white.png"
 LOGO = "https://raw.githubusercontent.com/PCSX2/pcsx2/master/bin/resources/icons/AppIconLarge.png"
 COVER = ("https://wsrv.nl/?url=raw.githubusercontent.com/xlenore/ps2-covers/main/covers/default/{}.jpg"
          "&cx=0&cy=82&cw=512&ch=512&output=jpg")
@@ -236,7 +236,7 @@ def main():
         open(first_run, "w").close()
     stop = threading.Event()
     threading.Thread(target=loop, args=(stop,), daemon=True).start()
-    icon = pystray.Icon("ps2presence", Image.new("RGB", (64, 64), "#5865F2"), "PS2 RPC Discord", pystray.Menu(
+    icon = pystray.Icon("ps2presence", Image.open(os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), "icon.ico")), "PS2 RPC Discord", pystray.Menu(
         pystray.MenuItem("Iniciar com o Windows", lambda i, it: set_autostart(not autostart_on()),
                          checked=lambda it: autostart_on()),
         pystray.MenuItem("Sair", lambda i, it: (stop.set(), i.stop()))))
